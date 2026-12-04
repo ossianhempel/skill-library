@@ -22,20 +22,20 @@ export async function loadSkillUseRows(
   now: Date
 ): Promise<SkillUseRow[]> {
   const since = usageWindowStart(days, now);
-  const rows = await db
-    .selectFrom("usage_events")
+  const person = personOf();
+  const rows = await usesWithPeople(db)
     .select((eb) => [
-      "event_type",
-      "source",
-      "actor_id",
+      "e.event_type",
+      "e.source",
+      person.as("actor_id"),
       eb.fn.countAll().as("uses"),
-      sql<number>`sum(case when ${sql.ref("created_at")} >= ${since} then 1 else 0 end)`.as(
+      sql<number>`sum(case when ${sql.ref("e.created_at")} >= ${since} then 1 else 0 end)`.as(
         "recent_uses"
       ),
     ])
-    .where("package_id", "=", packageId)
-    .where("event_type", "in", ["load", "download"])
-    .groupBy(["event_type", "source", "actor_id"])
+    .where("e.package_id", "=", packageId)
+    .where("e.event_type", "in", ["load", "download"])
+    .groupBy(["e.event_type", "e.source", person])
     .execute();
 
   return rows.map((row) => ({
@@ -46,6 +46,29 @@ export async function loadSkillUseRows(
     uses: Number(row.uses),
     recentUses: Number(row.recent_uses ?? 0),
   }));
+}
+
+/**
+ * Usage events with the person behind each: a service reports a load by email
+ * when the person has not signed in to the library yet, and once they have, that
+ * email belongs to their user. Joining on it counts them once, and as the author
+ * when they wrote the skill.
+ */
+function usesWithPeople(db: Kysely<DatabaseSchema>) {
+  return db
+    .selectFrom("usage_events as e")
+    .leftJoin("user as u", (join) =>
+      join.on((eb) =>
+        eb(sql`lower(${sql.ref("u.email")})`, "=", eb.ref("e.actor_id"))
+      )
+    );
+}
+
+/** The person behind a row of usesWithPeople. */
+function personOf() {
+  return sql<
+    string | null
+  >`coalesce(${sql.ref("u.id")}, ${sql.ref("e.actor_id")})`;
 }
 
 /** The in-memory store's equivalent of loadSkillUseRows. */
@@ -124,4 +147,25 @@ export function matchesFilter(filter: UsageEventFilter) {
     (!filter.eventType || event.eventType === filter.eventType) &&
     (!filter.packageId || event.packageId === filter.packageId) &&
     (!filter.versionId || event.versionId === filter.versionId);
+}
+
+/** Per (skill, person) who installed or loaded it, their latest use; for ranking. */
+export async function loadLatestUsePerPerson(
+  db: Kysely<DatabaseSchema>,
+  workspaceId: string
+) {
+  const person = personOf();
+  return await usesWithPeople(db)
+    .select((eb) => [
+      "e.package_id",
+      person.as("actor_id"),
+      eb.fn.max("e.created_at").as("last_at"),
+    ])
+    .where("e.workspace_id", "=", workspaceId)
+    // Loading a skill to use it in a conversation counts like installing it.
+    .where("e.event_type", "in", ["download", "load"])
+    .where("e.package_id", "is not", null)
+    .where("e.actor_id", "is not", null)
+    .groupBy(["e.package_id", person])
+    .execute();
 }

@@ -6,6 +6,7 @@ import type {
   UsageEvent,
 } from "@skill-library/domain";
 import type { DatabaseEngine, DatabaseSchema } from "./kysely.js";
+import { loadLatestUsePerPerson } from "./usage-store.js";
 
 /**
  * Dialect-aware text extraction from a JSON column. Postgres/PGlite use the `->>`
@@ -34,20 +35,7 @@ export async function loadRankingSignals(
   engine: DatabaseEngine,
   workspaceId: string
 ): Promise<RankingSignals> {
-  const installRows = await db
-    .selectFrom("usage_events")
-    .select((eb) => [
-      "package_id",
-      "actor_id",
-      eb.fn.max("created_at").as("last_at"),
-    ])
-    .where("workspace_id", "=", workspaceId)
-    // Loading a skill to use it in a conversation counts like installing it.
-    .where("event_type", "in", ["download", "load"])
-    .where("package_id", "is not", null)
-    .where("actor_id", "is not", null)
-    .groupBy(["package_id", "actor_id"])
-    .execute();
+  const installRows = await loadLatestUsePerPerson(db, workspaceId);
 
   const voteRows = await db
     .selectFrom("skill_votes as sv")

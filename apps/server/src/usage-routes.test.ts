@@ -64,6 +64,30 @@ describe("skill usage routes", () => {
     expect(JSON.stringify(usage)).not.toMatch(/bo|ada|cy@/);
   });
 
+  it("counts a person once after they first sign in", async () => {
+    const { app, store } = await createApp();
+    // Loaded through a service before Bo ever signed in to the library…
+    await reportLoad(app, "quiet", "bo@example.com");
+    await store.kysely
+      .insertInto("user")
+      .values({ id: "bo", name: "Bo", email: "Bo@Example.com" })
+      .execute();
+    // …then again after, now resolved to Bo's user, and once more as Bo directly.
+    await reportLoad(app, "quiet", "bo@example.com");
+    await download(app, "bo", "quiet");
+
+    const usage = await readUsage(app, "quiet");
+    const response = await app.request("/api/workspaces/ws/ranking", {
+      headers: as("bo"),
+    });
+    const { ranking } = await response.json();
+
+    expect(usage.allTime).toMatchObject({ uses: 3, people: 1 });
+    expect(
+      ranking.skills.find((s: any) => s.packageId === "quiet").colleagues
+    ).toBe(1);
+  });
+
   it("does not count a service key's downloads as use", async () => {
     const { app } = await createApp();
 
