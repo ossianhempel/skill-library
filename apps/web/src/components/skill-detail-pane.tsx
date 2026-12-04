@@ -31,6 +31,8 @@ import { AddToClaudeSteps, ClaudePromptInstall } from "./add-to-claude.js";
 import { useI18n } from "../i18n/locale.js";
 import { UpvoteButton } from "./popularity.js";
 import { ProposalPanel } from "./proposal-panel.js";
+import { SkillUsagePanel } from "./skill-usage.js";
+import type { SkillUsage } from "@skill-library/domain";
 
 export const SkillDetailPane = forwardRef<
   HTMLElement,
@@ -56,6 +58,7 @@ export const SkillDetailPane = forwardRef<
     handleLifecycle: (toState: LifecycleState, versionId?: string) => void;
     onVote: (voted: boolean) => void;
     votePending: boolean;
+    usage?: SkillUsage;
   }
 >(function SkillDetailPane(
   {
@@ -79,6 +82,7 @@ export const SkillDetailPane = forwardRef<
     handleLifecycle,
     onVote,
     votePending,
+    usage,
   },
   ref
 ) {
@@ -226,6 +230,8 @@ export const SkillDetailPane = forwardRef<
           <p className="install-warning">{t.detail.noApproved}</p>
         )}
       </div>
+
+      <SkillUsagePanel usage={usage} />
 
       <details className="technical-details">
         <summary>{t.detail.technical}</summary>

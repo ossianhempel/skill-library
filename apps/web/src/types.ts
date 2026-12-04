@@ -6,6 +6,7 @@ import type {
   SkillOwner,
   SkillPackage,
   SkillRanking,
+  SkillUsage,
   SkillVersion,
   ValidationResult,
   Workspace,
@@ -91,6 +92,8 @@ export interface WebApiClient {
   // Optional so clients built against older registries (and test doubles) still fit.
   workspaceRanking?(workspaceId: string): Promise<WorkspaceRanking>;
   setSkillVote?(packageId: string, voted: boolean): Promise<SkillRanking>;
+  /** Loads and downloads from every route; counts only. */
+  skillUsage?(packageId: string): Promise<SkillUsage>;
 }
 
 export interface UploadVersionInput {

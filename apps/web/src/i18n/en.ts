@@ -291,9 +291,9 @@ export const en = {
     logoUpdateFailed: "Could not update workspace logo.",
   },
   popularity: {
-    noColleagues: "No colleagues have installed this yet",
-    installedBy: (count: number) =>
-      `Installed by ${count} ${count === 1 ? "colleague" : "colleagues"}`,
+    noColleagues: "No colleagues use this yet",
+    usedBy: (count: number) =>
+      `Used by ${count} ${count === 1 ? "colleague" : "colleagues"}`,
     foundUseful: (count: number) => `${count} found it useful`,
     ownUseful: (count: number) => `${count} useful`,
     yourSkill: "Your skill",
@@ -353,10 +353,10 @@ export const en = {
   leaderboard: {
     title: "Top skills",
     intro:
-      "The skills colleagues install and upvote the most. Recent installs count most.",
+      "The skills colleagues use and upvote the most. Loading a skill in a chat counts like installing it, and recent use counts most.",
     loading: "Loading skills…",
     empty:
-      "No one has installed or upvoted a skill yet. Find a useful one in the catalog and it could be first here.",
+      "No one has used or upvoted a skill yet. Find a useful one in the catalog and it could be first here.",
     by: (author: string): string => `by ${author}`,
     you: " (yours)",
     colleagues: (count: number): string =>
@@ -364,6 +364,20 @@ export const en = {
     upvotes: (count: number): string => (count === 1 ? "upvote" : "upvotes"),
     downloads: (count: number): string =>
       count === 1 ? "download" : "downloads",
+  },
+  usage: {
+    title: "Usage",
+    explain:
+      "Every time an agent loads this skill to use it (through the library's MCP or a connector that serves the library's skills) and every download or install. Counts only: nobody can see who used a skill.",
+    recent: (uses: number, people: number, days: number) =>
+      `Used ${uses} ${uses === 1 ? "time" : "times"} by ${people} ${people === 1 ? "person" : "people"} in the last ${days} days`,
+    noneRecent: (days: number) => `Not used in the last ${days} days`,
+    allTime: (uses: number, people: number) =>
+      `All time: ${uses} ${uses === 1 ? "use" : "uses"} by ${people} ${people === 1 ? "person" : "people"}`,
+    noneEver: "Nobody has used this skill yet.",
+    routeMcp: "Loaded or installed through the MCP",
+    routeWeb: "Downloaded or installed from this site",
+    routeService: (name: string) => `Loaded through ${name}`,
   },
   notices: {
     upvoteSaved: "Thanks — upvote saved",

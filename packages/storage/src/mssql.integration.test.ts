@@ -8,6 +8,7 @@ import type {
   SkillVersion,
   Workspace,
 } from "@skill-library/domain";
+import { summarizeSkillUsage } from "@skill-library/domain";
 import { createKyselyInstance } from "./kysely.js";
 import { createRegistryStore, type RegistryStore } from "./index.js";
 
@@ -335,6 +336,47 @@ describe.skipIf(!ADMIN_URL)("SQL Server registry store (live)", () => {
         approved: true,
       }),
     ]);
+  });
+
+  it("groups a skill's loads and downloads per route and person on T-SQL", async () => {
+    const now = new Date().toISOString();
+    for (const [id, eventType, source, actorId] of [
+      ["use-1", "load", "company-brain", "u-1"],
+      ["use-2", "load", "company-brain", "u-1"],
+      ["use-3", "load", "mcp", "u-2"],
+    ] as const) {
+      await store.recordUsageEvent({
+        id,
+        workspaceId: workspace.id,
+        packageId: pkg.id,
+        eventType,
+        createdAt: now,
+        actorId,
+        source,
+      });
+    }
+
+    const usage = summarizeSkillUsage(
+      pkg.id,
+      await store.getSkillUseRows(pkg.id, 30),
+      30
+    );
+
+    // The June downloads (u-2, u-3) are older than 30 days; the anonymous download
+    // recorded earlier has no source, so it counts as a web download by nobody.
+    expect(usage.recent).toEqual({
+      uses: 4,
+      people: 2,
+      routes: [
+        { source: "company-brain", uses: 2, people: 1 },
+        { source: "mcp", uses: 1, people: 1 },
+        { source: "web", uses: 1, people: 0 },
+      ],
+    });
+    expect(usage.allTime.uses).toBe(7);
+    expect(usage.allTime.people).toBe(3);
+    expect(await store.findUserIdByEmail("ADA@example.com")).toBe("u-1");
+    expect(await store.findUserIdByEmail("nobody@example.com")).toBeUndefined();
   });
 
   it("updates a user role and deletes the user (U6)", async () => {

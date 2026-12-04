@@ -16,6 +16,7 @@ import {
 } from "./kysely.js";
 import { runRegistryMigrations, runAuthMigrations } from "./migrations.js";
 import * as ranking from "./ranking-store.js";
+import * as usage from "./usage-store.js";
 import type { SkillVoteInput } from "./ranking-store.js";
 import {
   listTeamMembers,
@@ -43,6 +44,7 @@ import type {
   PackageReport,
   RankingSignals,
   SkillPackage,
+  SkillUseRow,
   SkillVersion,
   UsageEvent,
   Workspace,
@@ -132,6 +134,9 @@ export interface RegistryStore {
     days?: number
   ): Promise<WorkspaceCatalogSnapshot>;
   getRankingSignals(workspaceId: string): Promise<RankingSignals>;
+  /** One skill's loads and downloads per (kind, source, person). */
+  getSkillUseRows(packageId: string, days: number): Promise<SkillUseRow[]>;
+  findUserIdByEmail(email: string): Promise<string | undefined>;
   setSkillVote(input: SkillVoteInput): Promise<void>;
   readonly mcpServers: mcp.McpServerDirectory;
 }
@@ -668,31 +673,22 @@ export class SqlRegistryStore implements RegistryStore {
         event_type: event.eventType,
         created_at: event.createdAt,
         actor_id: event.actorId ?? null,
+        source: event.source ?? null,
       },
       [["id", event.id]]
     );
   }
 
-  async countUsageEvents(filter: UsageEventFilter): Promise<number> {
-    let query = this.kysely
-      .selectFrom("usage_events")
-      .select((eb) => eb.fn.countAll().as("count"))
-      .where("workspace_id", "=", filter.workspaceId);
+  getSkillUseRows(packageId: string, days: number): Promise<SkillUseRow[]> {
+    return usage.loadSkillUseRows(this.kysely, packageId, days, this.now());
+  }
 
-    if (filter.eventType) {
-      query = query.where("event_type", "=", filter.eventType);
-    }
-    if (filter.packageId) {
-      query = query.where("package_id", "=", filter.packageId);
-    }
-    if (filter.versionId) {
-      query = query.where("version_id", "=", filter.versionId);
-    }
+  findUserIdByEmail(email: string): Promise<string | undefined> {
+    return usage.findUserIdByEmail(this.kysely, email);
+  }
 
-    const row = await query.executeTakeFirst();
-
-    // count is bigint on Postgres (string), int on SQL Server (number) — normalize.
-    return Number(row?.count ?? 0);
+  countUsageEvents(filter: UsageEventFilter): Promise<number> {
+    return usage.countUsageEvents(this.kysely, filter);
   }
 
   async countUsers(): Promise<number> {
@@ -1201,15 +1197,19 @@ export class MemoryRegistryStore implements RegistryStore {
     else this.votes.delete(key);
   }
 
+  async getSkillUseRows(packageId: string, days: number) {
+    return usage.memorySkillUseRows(
+      this.usageEvents,
+      packageId,
+      days,
+      this.now()
+    );
+  }
+
+  async findUserIdByEmail(): Promise<undefined> {}
+
   async countUsageEvents(filter: UsageEventFilter): Promise<number> {
-    return this.usageEvents.filter((event) => {
-      return (
-        event.workspaceId === filter.workspaceId &&
-        (!filter.eventType || event.eventType === filter.eventType) &&
-        (!filter.packageId || event.packageId === filter.packageId) &&
-        (!filter.versionId || event.versionId === filter.versionId)
-      );
-    }).length;
+    return this.usageEvents.filter(usage.matchesFilter(filter)).length;
   }
 
   async countUsers(): Promise<number> {

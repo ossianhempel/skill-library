@@ -42,7 +42,8 @@ export async function loadRankingSignals(
       eb.fn.max("created_at").as("last_at"),
     ])
     .where("workspace_id", "=", workspaceId)
-    .where("event_type", "=", "download")
+    // Loading a skill to use it in a conversation counts like installing it.
+    .where("event_type", "in", ["download", "load"])
     .where("package_id", "is not", null)
     .where("actor_id", "is not", null)
     .groupBy(["package_id", "actor_id"])
@@ -172,7 +173,7 @@ export function memoryRankingSignals(
   for (const event of usageEvents) {
     const { packageId, actorId } = event;
     if (!packageId || !actorId || !packageIds.has(packageId)) continue;
-    if (event.eventType !== "download") continue;
+    if (event.eventType !== "download" && event.eventType !== "load") continue;
     const key = `${packageId}\u0000${actorId}`;
     if ((latest.get(key)?.lastAt ?? "") < event.createdAt) {
       latest.set(key, { packageId, userId: actorId, lastAt: event.createdAt });

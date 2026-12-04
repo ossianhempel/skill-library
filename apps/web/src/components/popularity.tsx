@@ -16,7 +16,7 @@ export function PopularityLine({ ranking }: { ranking?: SkillRanking }) {
       <span>
         {colleagues === 0
           ? t.popularity.noColleagues
-          : t.popularity.installedBy(colleagues)}
+          : t.popularity.usedBy(colleagues)}
       </span>
       {upvotes > 0 && (
         <>

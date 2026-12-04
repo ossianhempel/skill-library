@@ -162,7 +162,7 @@ function SkillLibraryAppContent({
     displaySkills,
     selected,
     sorting,
-    voting,
+    signals,
     listFilters,
   } = useCatalog({
     apiClient,
@@ -454,7 +454,7 @@ function SkillLibraryAppContent({
             copyShareLink={copyShareLink}
             setFilesExpanded={setFilesExpanded}
             handleLifecycle={handleLifecycle}
-            {...voting}
+            {...signals}
           />
         )}
       </main>
