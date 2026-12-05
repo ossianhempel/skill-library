@@ -69,19 +69,17 @@ describe("popularity", () => {
     ]);
   });
 
-  it("says how many colleagues installed a skill in plain words", () => {
+  it("says how many colleagues use a skill in plain words", () => {
     const { rerender } = render(<PopularityLine />);
-    expect(
-      screen.getByText("No colleagues have installed this yet")
-    ).toBeTruthy();
+    expect(screen.getByText("No colleagues use this yet")).toBeTruthy();
 
     rerender(<PopularityLine ranking={ranking({ colleagues: 1 })} />);
-    expect(screen.getByText("Installed by 1 colleague")).toBeTruthy();
+    expect(screen.getByText("Used by 1 colleague")).toBeTruthy();
 
     rerender(
       <PopularityLine ranking={ranking({ colleagues: 7, upvotes: 2 })} />
     );
-    expect(screen.getByText("Installed by 7 colleagues")).toBeTruthy();
+    expect(screen.getByText("Used by 7 colleagues")).toBeTruthy();
     expect(screen.getByText("2 found it useful")).toBeTruthy();
   });
 
@@ -166,7 +164,7 @@ describe("popularity", () => {
       </LocaleProvider>
     );
 
-    expect(screen.getByText("Installerad av 3 kollegor")).toBeTruthy();
+    expect(screen.getByText("Används av 3 kollegor")).toBeTruthy();
     expect(screen.getByText("2 tycker att den är användbar")).toBeTruthy();
     expect(screen.getByRole("button", { name: /Användbar/ })).toBeTruthy();
     expect(screen.getByText("Populäraste skills")).toBeTruthy();

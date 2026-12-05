@@ -174,11 +174,13 @@ export async function runRegistryMigrations(
       .addColumn("event_type", t.keyText, (c) => c.notNull())
       .addColumn("created_at", t.timestamp, (c) => c.notNull().defaultTo(t.now))
       .addColumn("actor_id", t.keyText)
+      .addColumn("source", t.keyText)
       .execute();
   }
 
   if (existing.has("usage_events")) {
     await addColumnIfMissing(db, "usage_events", "actor_id", t.keyText);
+    await addColumnIfMissing(db, "usage_events", "source", t.keyText);
   }
 
   // One upvote per (skill, user). No FK to "user": the auth tables are created after

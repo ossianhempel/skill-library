@@ -158,6 +158,10 @@ describe("remote MCP", () => {
     expect(text(get)).toContain("references/rules.md");
     expect(text(get)).toContain("Tailor a CV to an assignment.");
     expect(text(get)).toContain(`${BASE}/s/main/cv-tailor`);
+    // The load itself counts, under this MCP's route, with no names.
+    expect(text(get)).toContain(
+      "Usage — last 30 days: used 1 time(s) by 1 person(s) (loaded or installed through this MCP 1)"
+    );
 
     const file = await client.callTool({
       name: "skills_read_file",

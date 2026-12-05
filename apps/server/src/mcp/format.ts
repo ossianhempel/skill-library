@@ -1,5 +1,5 @@
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import type { WorkspaceCatalogEntry } from "@skill-library/domain";
+import type { SkillUsage, WorkspaceCatalogEntry } from "@skill-library/domain";
 import type { McpUser } from "./oauth.js";
 import { versionFor } from "./skills.js";
 
@@ -38,4 +38,21 @@ export function skillLine(entry: WorkspaceCatalogEntry, user: McpUser): string {
   ].filter(Boolean);
 
   return `- **${entry.package.name}** (\`${entry.package.slug}\`): ${entry.package.description}${facts.length ? ` [${facts.join(", ")}]` : ""}`;
+}
+
+/** How a skill is used, for agents: totals per route, never who. */
+export function usageLine(usage: SkillUsage): string {
+  const window = (label: string, w: SkillUsage["recent"]) =>
+    w.uses === 0
+      ? `${label}: not used`
+      : `${label}: used ${w.uses} time(s) by ${w.people} person(s) (${w.routes
+          .map((route) => `${usageRouteLabel(route.source)} ${route.uses}`)
+          .join(", ")})`;
+  return `Usage — ${window(`last ${usage.days} days`, usage.recent)}; ${window("all time", usage.allTime)}.`;
+}
+
+export function usageRouteLabel(source: string): string {
+  if (source === "mcp") return "loaded or installed through this MCP";
+  if (source === "web") return "downloaded";
+  return `loaded through ${source}`;
 }

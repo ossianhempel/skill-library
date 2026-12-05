@@ -6,6 +6,7 @@ import type {
   UsageEvent,
 } from "@skill-library/domain";
 import type { DatabaseEngine, DatabaseSchema } from "./kysely.js";
+import { loadLatestUsePerPerson } from "./usage-store.js";
 
 /**
  * Dialect-aware text extraction from a JSON column. Postgres/PGlite use the `->>`
@@ -34,19 +35,7 @@ export async function loadRankingSignals(
   engine: DatabaseEngine,
   workspaceId: string
 ): Promise<RankingSignals> {
-  const installRows = await db
-    .selectFrom("usage_events")
-    .select((eb) => [
-      "package_id",
-      "actor_id",
-      eb.fn.max("created_at").as("last_at"),
-    ])
-    .where("workspace_id", "=", workspaceId)
-    .where("event_type", "=", "download")
-    .where("package_id", "is not", null)
-    .where("actor_id", "is not", null)
-    .groupBy(["package_id", "actor_id"])
-    .execute();
+  const installRows = await loadLatestUsePerPerson(db, workspaceId);
 
   const voteRows = await db
     .selectFrom("skill_votes as sv")
@@ -172,7 +161,7 @@ export function memoryRankingSignals(
   for (const event of usageEvents) {
     const { packageId, actorId } = event;
     if (!packageId || !actorId || !packageIds.has(packageId)) continue;
-    if (event.eventType !== "download") continue;
+    if (event.eventType !== "download" && event.eventType !== "load") continue;
     const key = `${packageId}\u0000${actorId}`;
     if ((latest.get(key)?.lastAt ?? "") < event.createdAt) {
       latest.set(key, { packageId, userId: actorId, lastAt: event.createdAt });

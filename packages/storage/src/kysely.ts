@@ -252,6 +252,7 @@ interface UsageEventsTable {
   event_type: string;
   created_at: GeneratedTimestamp;
   actor_id: string | null;
+  source: string | null;
 }
 
 interface SkillVotesTable {

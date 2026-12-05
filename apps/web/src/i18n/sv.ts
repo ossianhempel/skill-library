@@ -293,9 +293,9 @@ export const sv: Messages = {
     logoUpdateFailed: "Det gick inte att uppdatera arbetsytans logotyp.",
   },
   popularity: {
-    noColleagues: "Inga kollegor har installerat den än",
-    installedBy: (count: number) =>
-      `Installerad av ${count} ${count === 1 ? "kollega" : "kollegor"}`,
+    noColleagues: "Inga kollegor använder den än",
+    usedBy: (count: number) =>
+      `Används av ${count} ${count === 1 ? "kollega" : "kollegor"}`,
     foundUseful: (count: number) => `${count} tycker att den är användbar`,
     ownUseful: (count: number) => `${count} användbar`,
     yourSkill: "Din skill",
@@ -355,10 +355,10 @@ export const sv: Messages = {
   leaderboard: {
     title: "Populäraste skills",
     intro:
-      "De skills som kollegor installerar och röstar på mest. Nya installationer väger tyngst.",
+      "De skills som kollegor använder och röstar på mest. Att ladda en skill i en chatt räknas som att installera den, och ny användning väger tyngst.",
     loading: "Laddar skills…",
     empty:
-      "Ingen har installerat eller röstat på en skill än. Hitta en användbar i katalogen så kan den hamna först här.",
+      "Ingen har använt eller röstat på en skill än. Hitta en användbar i katalogen så kan den hamna först här.",
     by: (author: string) => `av ${author}`,
     you: " (din)",
     colleagues: (count: number) =>
@@ -366,6 +366,20 @@ export const sv: Messages = {
     upvotes: (count: number) => (count === 1 ? "röst" : "röster"),
     downloads: (count: number) =>
       count === 1 ? "nedladdning" : "nedladdningar",
+  },
+  usage: {
+    title: "Användning",
+    explain:
+      "Varje gång en agent laddar skillen för att använda den (via bibliotekets MCP eller en koppling som serverar bibliotekets skills) och varje nedladdning eller installation. Bara antal: ingen kan se vem som använt en skill.",
+    recent: (uses: number, people: number, days: number) =>
+      `Använd ${uses} ${uses === 1 ? "gång" : "gånger"} av ${people} ${people === 1 ? "person" : "personer"} de senaste ${days} dagarna`,
+    noneRecent: (days: number) => `Inte använd de senaste ${days} dagarna`,
+    allTime: (uses: number, people: number) =>
+      `Totalt: ${uses} ${uses === 1 ? "användning" : "användningar"} av ${people} ${people === 1 ? "person" : "personer"}`,
+    noneEver: "Ingen har använt den här skillen än.",
+    routeMcp: "Laddad eller installerad via MCP",
+    routeWeb: "Nedladdad eller installerad från sajten",
+    routeService: (name: string) => `Laddad via ${name}`,
   },
   notices: {
     upvoteSaved: "Tack — din röst är sparad",

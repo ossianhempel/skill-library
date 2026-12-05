@@ -4,12 +4,19 @@ import type {
   LifecycleState,
   SkillPackage,
   SkillVersion,
+  SkillUsage,
+  SkillUseSource,
   ValidationResult,
   VersionProvenance,
   WorkspaceRanking,
 } from "@skill-library/domain";
-import { rankWorkspace } from "@skill-library/domain";
+import {
+  rankWorkspace,
+  SKILL_USAGE_DAYS,
+  summarizeSkillUsage,
+} from "@skill-library/domain";
 import { adoptApprovedProposal, skillOwner } from "./proposals.js";
+import { serviceActorIds } from "./service-actors.js";
 import type { Workspace } from "@skill-library/domain";
 import {
   createRegistryStore,
@@ -41,8 +48,19 @@ export interface RegistryApi {
   recordArtifactDownload(
     packageId: string,
     versionId: string,
-    actorId?: string
+    actorId?: string,
+    source?: SkillUseSource
   ): Promise<void>;
+  /** An agent loaded the skill to use it in a conversation. */
+  recordSkillLoad(input: {
+    packageId: string;
+    versionId?: string;
+    actorId?: string;
+    source: SkillUseSource;
+  }): Promise<void>;
+  /** Uses of one skill from every route; counts only, never who. */
+  skillUsage(packageId: string, days?: number): Promise<SkillUsage>;
+  findUserIdByEmail: RegistryStore["findUserIdByEmail"];
   recordInstallReport(report: InstallReport): Promise<void>;
   usageCount: RegistryStore["countUsageEvents"];
   packageReport: RegistryStore["getPackageReport"];
@@ -184,7 +202,7 @@ export function createRegistryApi(store: RegistryStore): RegistryApi {
         createdAt: new Date().toISOString(),
       });
     },
-    async recordArtifactDownload(packageId, versionId, actorId) {
+    async recordArtifactDownload(packageId, versionId, actorId, source) {
       const pkg = await store.getPackage(packageId);
 
       if (!pkg) {
@@ -199,7 +217,38 @@ export function createRegistryApi(store: RegistryStore): RegistryApi {
         eventType: "download",
         createdAt: new Date().toISOString(),
         actorId,
+        source,
       });
+    },
+    async recordSkillLoad({ packageId, versionId, actorId, source }) {
+      const pkg = await store.getPackage(packageId);
+
+      if (!pkg) {
+        return;
+      }
+
+      await store.recordUsageEvent({
+        id: randomUUID(),
+        workspaceId: pkg.workspaceId,
+        packageId,
+        versionId,
+        eventType: "load",
+        createdAt: new Date().toISOString(),
+        actorId,
+        source,
+      });
+    },
+    async skillUsage(packageId, days = SKILL_USAGE_DAYS) {
+      const services = serviceActorIds();
+      const rows = await store.getSkillUseRows(packageId, days);
+      return summarizeSkillUsage(
+        packageId,
+        rows.filter((row) => !row.actorId || !services.has(row.actorId)),
+        days
+      );
+    },
+    findUserIdByEmail(email) {
+      return store.findUserIdByEmail(email);
     },
     recordInstallReport(report) {
       return store.recordInstallReport(report);
@@ -220,10 +269,13 @@ export function createRegistryApi(store: RegistryStore): RegistryApi {
       return store.getWorkspaceCatalog(workspaceId);
     },
     async workspaceRanking(workspaceId, viewerId) {
-      return rankWorkspace(await store.getRankingSignals(workspaceId), {
-        now: new Date(),
-        viewerId,
-      });
+      const services = serviceActorIds();
+      const signals = await store.getRankingSignals(workspaceId);
+      const installs = signals.installs.filter((i) => !services.has(i.userId));
+      return rankWorkspace(
+        { ...signals, installs },
+        { now: new Date(), viewerId }
+      );
     },
     setSkillVote(input) {
       return store.setSkillVote(input);

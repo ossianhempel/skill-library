@@ -2,7 +2,9 @@ import type { LifecycleState } from "@skill-library/domain";
 import type { PackageTreeEntry } from "@skill-library/validation";
 
 export function parseUsageEventType(value: string | undefined) {
-  return value === "view" || value === "download" ? value : undefined;
+  return value === "view" || value === "download" || value === "load"
+    ? value
+    : undefined;
 }
 
 export function parseLifecycleState(

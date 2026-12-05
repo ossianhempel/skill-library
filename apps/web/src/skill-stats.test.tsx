@@ -27,7 +27,7 @@ describe("skill stats", () => {
     );
 
     expect(screen.getByText("by Alice")).toBeTruthy();
-    expect(screen.getByText("Installed by 3 colleagues")).toBeTruthy();
+    expect(screen.getByText("Used by 3 colleagues")).toBeTruthy();
     expect(screen.getByText("2 found it useful")).toBeTruthy();
     expect(screen.getByText("Sales")).toBeTruthy();
     expect(screen.queryByText(/Version/)).toBeNull();

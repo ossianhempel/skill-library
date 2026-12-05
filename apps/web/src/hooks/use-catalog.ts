@@ -9,6 +9,7 @@ import type {
 } from "../types.js";
 import { sortCatalog } from "../components/popularity.js";
 import { useSkillVote } from "./use-ranking.js";
+import { useSkillUsage } from "./use-skill-usage.js";
 import { isLocalDev } from "../lib/browser.js";
 import { devSampleSkills } from "../lib/dev-sample-data.js";
 import { loadWorkspaceCatalog } from "../api/catalog.js";
@@ -426,7 +427,10 @@ export function useCatalog({
     }
   }
 
-  const voting = useSkillVote({ apiClient, selected, setCatalog, setNotice });
+  const signals = {
+    ...useSkillVote({ apiClient, selected, setCatalog, setNotice }),
+    usage: useSkillUsage(apiClient, selected?.pkg.id),
+  };
 
   return {
     catalog,
@@ -455,7 +459,7 @@ export function useCatalog({
     selected,
     // Grouped so the page can hand them to CatalogTab / SkillDetailPane as-is.
     sorting: { sortBy, setSortBy },
-    voting,
+    signals,
     listFilters,
   };
 }

@@ -9,6 +9,7 @@ import type {
   Workspace,
 } from "@skill-library/domain";
 import {
+  actorFromBearerToken,
   actorFromHeaders,
   devHeaderAuthEnabled,
   hasRole,
@@ -25,15 +26,13 @@ import {
   visibleWorkspaceCatalog,
 } from "./workspace-catalog.js";
 import { registerRankingRoutes } from "./ranking-routes.js";
+import { registerUsageRoutes } from "./usage-routes.js";
 import { registerMcpServerRoutes } from "./mcp-server-routes.js";
 import { registerMcpRoutes } from "./mcp/routes.js";
 import { publishingAuthor, uploadDescription } from "./publishing-author.js";
 import { mayReadVersion } from "./proposals.js";
 import { registerLifecycleRoute } from "./lifecycle-route.js";
-import {
-  parsePackageTreeBody,
-  parseUsageEventType,
-} from "./request-parsers.js";
+import { parsePackageTreeBody } from "./request-parsers.js";
 
 export function createHttpApp(
   store: Storage.RegistryStore,
@@ -74,6 +73,7 @@ export function createHttpApp(
 
   const routeDeps = { api, store, resolveActor, canAccessWorkspace };
   registerRankingRoutes(app, routeDeps);
+  registerUsageRoutes(app, { ...routeDeps, canAccessPackage });
   registerMcpServerRoutes(app, routeDeps);
 
   app.get("/health", (context) => context.json({ ok: true, mode: store.mode }));
@@ -451,30 +451,17 @@ export function createHttpApp(
       return context.json({ error: "Artifact not found" }, 404);
     }
 
-    await api.recordArtifactDownload(packageId, versionId, actor?.id);
+    // A static API key is a service (one that mirrors the library's skills, say),
+    // not a person installing a skill, so its downloads are not usage.
+    if (!actorFromBearerToken(context.req.header("authorization") ?? null)) {
+      await api.recordArtifactDownload(packageId, versionId, actor?.id, "web");
+    }
     const slug = (await api.packageDetail(packageId))?.slug ?? "";
     return artifactDownloadResponse(
       download,
       context.req.query("layout"),
       slug
     );
-  });
-
-  app.get("/api/workspaces/:workspaceId/usage-counts", async (context) => {
-    const actor = await resolveActor(context.req.raw.headers);
-
-    if (!hasRole(actor, "maintainer")) {
-      return context.json({ error: "Maintainer role required" }, 403);
-    }
-
-    const count = await api.usageCount({
-      workspaceId: context.req.param("workspaceId"),
-      eventType: parseUsageEventType(context.req.query("eventType")),
-      packageId: context.req.query("packageId"),
-      versionId: context.req.query("versionId"),
-    });
-
-    return context.json({ count });
   });
 
   app.get("/api/workspaces/:workspaceId/reports", async (context) => {

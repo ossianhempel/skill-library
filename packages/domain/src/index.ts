@@ -199,7 +199,7 @@ export interface WorkspaceCatalogResponse {
 
 export const DOWNLOAD_HISTORY_DAYS = 14;
 
-export type UsageEventType = "view" | "download";
+export type UsageEventType = "view" | "download" | "load";
 export type WorkspaceRole = "user" | "maintainer" | "admin";
 
 export const WORKSPACE_ROLE_LABELS: Record<WorkspaceRole, string> = {
@@ -228,6 +228,8 @@ export interface UsageEvent {
   versionId?: SkillVersionId;
   /** Signed-in user behind the event; absent for anonymous or legacy events. */
   actorId?: string;
+  /** Where a load or download came from; see SkillUseSource in ./usage.ts. */
+  source?: string;
 }
 
 export interface RegistryBrandingConfig {
@@ -399,5 +401,6 @@ export function normalizeLogoUrlInput(input: unknown): LogoUrlValidationResult {
 }
 
 export * from "./ranking.js";
+export * from "./usage.js";
 import type { SkillRanking } from "./ranking.js";
 export * from "./mcp-servers.js";

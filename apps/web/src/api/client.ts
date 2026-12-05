@@ -3,6 +3,7 @@ import type {
   PackageReport,
   SkillPackage,
   SkillRanking,
+  SkillUsage,
   SkillVersion,
   ValidationResult,
   Workspace,
@@ -175,6 +176,15 @@ export function createWebApiClient({
           jsonInit({ voted }, token, "PUT")
         )
       ).skill;
+    },
+    async skillUsage(packageId) {
+      return (
+        await jsonRequest<{ usage: SkillUsage }>(
+          request,
+          `${baseUrl}/api/packages/${encodeURIComponent(packageId)}/usage`,
+          authHeaders(token)
+        )
+      ).usage;
     },
   };
 }

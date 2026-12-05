@@ -2499,3 +2499,52 @@ p {
   align-items: center;
   gap: var(--space-6);
 }
+
+.usage-section {
+  border: 1px solid var(--line);
+  background: rgba(251, 250, 244, 0.9);
+  padding: var(--space-18);
+  margin-bottom: var(--space-22);
+}
+
+.usage-summary,
+.usage-all-time {
+  margin: 0;
+}
+
+.usage-all-time {
+  margin-top: var(--space-12);
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.usage-routes {
+  list-style: none;
+  padding: 0;
+  margin: var(--space-12) 0 0;
+  display: grid;
+  gap: var(--space-8);
+}
+
+.usage-routes li {
+  display: grid;
+  grid-template-columns: minmax(0, 16rem) 1fr 4ch;
+  align-items: center;
+  gap: var(--space-12);
+  font-size: var(--text-small);
+}
+
+.usage-routes strong {
+  text-align: right;
+}
+
+.usage-bar {
+  height: 8px;
+  background: var(--line);
+}
+
+.usage-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}

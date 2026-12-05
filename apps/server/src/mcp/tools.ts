@@ -19,7 +19,7 @@ import {
   type McpToolContext,
   type SkillFile,
 } from "./skills.js";
-import { fail, ok, skillLine } from "./format.js";
+import { fail, ok, skillLine, usageLine } from "./format.js";
 import { mayReadVersion } from "../proposals.js";
 import { VIEW_TOOL_META, skillCard, withView } from "./views.js";
 import { intentArg } from "./feedback.js";
@@ -140,7 +140,13 @@ export function registerSkillTools(server: McpServer, ctx: McpToolContext) {
       const { entry, version } = found;
       noteOnSpan(extra, { "rebtech.skills.skill": entry.package.slug });
       const { folder, files } = await readSkillFiles(ctx, entry, version);
-      await ctx.api.recordPackageView(entry.package.id);
+      await ctx.api.recordSkillLoad({
+        packageId: entry.package.id,
+        versionId: version.id,
+        actorId: ctx.user.id,
+        source: "mcp",
+      });
+      const usage = await ctx.api.skillUsage(entry.package.id);
       const skillMd = files.find((file) => file.path === "SKILL.md");
       const others = files.filter((file) => file.path !== "SKILL.md");
 
@@ -148,6 +154,7 @@ export function registerSkillTools(server: McpServer, ctx: McpToolContext) {
         [
           skillLine(entry, ctx.user),
           `Page: ${skillPageUrl(ctx, entry)}`,
+          usageLine(usage),
           `Installs as folder: ${folder}`,
           "",
           others.length
@@ -270,7 +277,8 @@ export function registerSkillTools(server: McpServer, ctx: McpToolContext) {
       await ctx.api.recordArtifactDownload(
         entry.package.id,
         version.id,
-        ctx.user.id
+        ctx.user.id,
+        "mcp"
       );
       return ok(
         [
