@@ -1,6 +1,6 @@
 # Skill Library
 
-> **Deprecated (December 2026).** This repository is no longer maintained and will be archived.
+> **Deprecated (December 2026).** This repository is no longer maintained.
 > Development continues in a private repository; nothing new lands here, and open issues and
 > pull requests will not be merged.
 
