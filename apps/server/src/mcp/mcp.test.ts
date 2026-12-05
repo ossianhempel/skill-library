@@ -122,6 +122,7 @@ describe("remote MCP", () => {
       "skills_vote",
       "skills_leaderboard",
       "skills_publish",
+      "skills_upload_link",
       "skills_proposals",
       "skills_review_proposal",
       "mcp_servers_list",

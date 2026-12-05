@@ -12,6 +12,8 @@ import { fail, ok } from "./format.js";
 import { skillOwner } from "../proposals.js";
 import { registerProposalTools } from "./proposal-tools.js";
 import { findSkill, type McpToolContext } from "./skills.js";
+import { registerUploadLinkTool } from "./upload-link.js";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 
 const PENDING: LifecycleState[] = ["draft", "published"];
 
@@ -28,6 +30,7 @@ export function registerPublishTools(server: McpServer, ctx: McpToolContext) {
       description: [
         "Submit a skill to the library: a new one, a new version of the person's own skill, or a proposed change to someone else's skill (its owner approves it). Show the person what will be shared first.",
         "Pass every file of the skill folder. SKILL.md is required, with frontmatter `name` (lowercase-with-dashes, becomes the slug) and `description`.",
+        "For a skill over about 30 KB, or one with many or binary files, use skills_upload_link instead when you can run a shell command: it uploads the folder as a zip, so nothing has to fit in this call.",
         "The skill is saved as a draft; a maintainer approves it before colleagues see it. Validation problems come back as a list to fix.",
         "Before calling, show the person what will be shared and get their OK.",
       ].join("\n"),
@@ -70,48 +73,8 @@ export function registerPublishTools(server: McpServer, ctx: McpToolContext) {
         openWorldHint: false,
       },
     },
-    async ({ files, display_name, version, categories }) => {
-      const skillMd = files.find(
-        (file) => file.path.replace(/^\.?\//, "") === "SKILL.md"
-      );
-      const skillMdText =
-        skillMd &&
-        Buffer.from(
-          skillMd.content,
-          skillMd.encoding === "base64" ? "base64" : "utf8"
-        ).toString("utf8");
-      const slug = skillMdText && readSkillName(skillMdText);
-      const description = skillMdText && readSkillDescription(skillMdText);
-
-      if (!slug || !description) {
-        return fail(
-          "SKILL.md at the top of the skill folder must start with frontmatter that has `name` (lowercase letters, digits and dashes) and `description`."
-        );
-      }
-
-      const packageId = stableId(ctx.workspaceId, slug);
-      const existing = await ctx.api.packageVersions(packageId);
-      const owner = skillOwner(existing);
-      const proposing =
-        owner !== undefined &&
-        owner.id !== ctx.user.id &&
-        !hasRole(ctx.user, "maintainer");
-
-      const nextVersion = version ?? nextPatch(existing);
-
-      if (existing.some((item) => item.version === nextVersion)) {
-        return fail(
-          `Version ${nextVersion} of ${slug} already exists. Pass a higher version.`
-        );
-      }
-
-      const created = await ctx.api.createUploadedVersion({
-        workspaceId: ctx.workspaceId,
-        packageSlug: slug,
-        packageName: display_name?.trim() || slug,
-        description,
-        categories,
-        version: nextVersion,
+    async ({ files, display_name, version, categories }) =>
+      publishSkill(ctx, {
         entries: files.map(
           (file): PackageTreeEntry => ({
             path: file.path.replace(/^\.?\//, ""),
@@ -119,43 +82,13 @@ export function registerPublishTools(server: McpServer, ctx: McpToolContext) {
             encoding: file.encoding,
           })
         ),
-        actorId: ctx.user.id,
-        actorName: ctx.user.name,
-        actorEmail: ctx.user.email,
-      });
-
-      if (!created.validation.ok) {
-        return fail(
-          [
-            `Saved ${slug} ${nextVersion} as a draft, but it does not pass validation, so it cannot be approved. Fix these and publish again with a new version:`,
-            ...created.validation.issues.map(
-              (issue) =>
-                `- [${issue.severity}] ${issue.path ? `${issue.path}: ` : ""}${issue.message}`
-            ),
-          ].join("\n")
-        );
-      }
-
-      const skillUrl = `${ctx.baseUrl}/s/${encodeURIComponent(ctx.workspaceId)}/${encodeURIComponent(slug)}`;
-      const warnings = created.validation.issues.filter(
-        (issue) => issue.severity === "warning"
-      );
-      return ok(
-        [
-          proposing
-            ? `Sent ${slug} ${nextVersion} to ${owner.name ?? "the skill's owner"} as a proposed change. They (or a maintainer) approve or reject it; until then colleagues keep getting the current version. Follow it at ${skillUrl}.`
-            : `Submitted ${slug} ${nextVersion} as a draft. A maintainer reviews and approves it before colleagues can find it; the person can follow it at ${skillUrl}.`,
-          ...(warnings.length
-            ? [
-                "",
-                "Warnings worth fixing:",
-                ...warnings.map((issue) => `- ${issue.message}`),
-              ]
-            : []),
-        ].join("\n")
-      );
-    }
+        displayName: display_name,
+        version,
+        categories,
+      })
   );
+
+  registerUploadLinkTool(server, ctx);
 
   registerProposalTools(server, ctx);
 
@@ -292,6 +225,103 @@ export function registerPublishTools(server: McpServer, ctx: McpToolContext) {
         : fail(`${pkg.slug} was already gone.`);
     }
   );
+}
+
+/**
+ * Saves a skill folder as a new draft version (or a proposed change to someone
+ * else's skill) and says what happened. Shared by skills_publish (files inline)
+ * and the upload link (a zip posted with curl).
+ */
+export async function publishSkill(
+  ctx: Pick<McpToolContext, "api" | "user" | "workspaceId" | "baseUrl">,
+  input: {
+    entries: PackageTreeEntry[];
+    displayName?: string;
+    version?: string;
+    categories?: string[];
+  }
+): Promise<CallToolResult> {
+  const { entries, displayName, version, categories } = input;
+  const skillMd = entries.find((entry) => entry.path === "SKILL.md");
+  const skillMdText = skillMd && entryText(skillMd);
+  const slug = skillMdText && readSkillName(skillMdText);
+  const description = skillMdText && readSkillDescription(skillMdText);
+
+  if (!slug || !description) {
+    return fail(
+      "SKILL.md at the top of the skill folder must start with frontmatter that has `name` (lowercase letters, digits and dashes) and `description`."
+    );
+  }
+
+  const packageId = stableId(ctx.workspaceId, slug);
+  const existing = await ctx.api.packageVersions(packageId);
+  const owner = skillOwner(existing);
+  const proposing =
+    owner !== undefined &&
+    owner.id !== ctx.user.id &&
+    !hasRole(ctx.user, "maintainer");
+
+  const nextVersion = version ?? nextPatch(existing);
+
+  if (existing.some((item) => item.version === nextVersion)) {
+    return fail(
+      `Version ${nextVersion} of ${slug} already exists. Pass a higher version.`
+    );
+  }
+
+  const created = await ctx.api.createUploadedVersion({
+    workspaceId: ctx.workspaceId,
+    packageSlug: slug,
+    packageName: displayName?.trim() || slug,
+    description,
+    categories,
+    version: nextVersion,
+    entries,
+    actorId: ctx.user.id,
+    actorName: ctx.user.name,
+    actorEmail: ctx.user.email,
+  });
+
+  if (!created.validation.ok) {
+    return fail(
+      [
+        `Saved ${slug} ${nextVersion} as a draft, but it does not pass validation, so it cannot be approved. Fix these and publish again with a new version:`,
+        ...created.validation.issues.map(
+          (issue) =>
+            `- [${issue.severity}] ${issue.path ? `${issue.path}: ` : ""}${issue.message}`
+        ),
+      ].join("\n")
+    );
+  }
+
+  const skillUrl = `${ctx.baseUrl}/s/${encodeURIComponent(ctx.workspaceId)}/${encodeURIComponent(slug)}`;
+  const warnings = created.validation.issues.filter(
+    (issue) => issue.severity === "warning"
+  );
+  return ok(
+    [
+      proposing
+        ? `Sent ${slug} ${nextVersion} to ${owner.name ?? "the skill's owner"} as a proposed change. They (or a maintainer) approve or reject it; until then colleagues keep getting the current version. Follow it at ${skillUrl}.`
+        : `Submitted ${slug} ${nextVersion} as a draft. A maintainer reviews and approves it before colleagues can find it; the person can follow it at ${skillUrl}.`,
+      ...(warnings.length
+        ? [
+            "",
+            "Warnings worth fixing:",
+            ...warnings.map((issue) => `- ${issue.message}`),
+          ]
+        : []),
+    ].join("\n")
+  );
+}
+
+function entryText(entry: PackageTreeEntry): string {
+  const { content = "" } = entry;
+  return typeof content === "string"
+    ? Buffer.from(
+        content,
+        entry.encoding === "base64" ? "base64" : "utf8"
+      ).toString("utf8")
+    : Buffer.from(content).toString("utf8");
 }
 
 function nextPatch(existing: SkillVersion[]): string {

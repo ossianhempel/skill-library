@@ -19,6 +19,7 @@ import { registerMcpServerTools } from "./mcp-server-tools.js";
 import { feedbackSinkFromEnv, registerFeedbackTool } from "./feedback.js";
 import { registerViewResource } from "./views.js";
 import { registerMcpConsent } from "./consent.js";
+import { registerUploadRoute } from "./upload-link.js";
 
 export const MCP_SERVER_VERSION = "1.0.0";
 
@@ -47,6 +48,7 @@ export function registerMcpRoutes(
 ) {
   const { api, auth, store, branding } = deps;
   registerMcpConsent(app, { auth, store, appName: branding.appName });
+  registerUploadRoute(app, { api, store, branding, baseUrl: publicBaseUrl });
 
   app.on(["GET", "POST", "DELETE"], "/mcp", async (context) => {
     const request = context.req.raw;
