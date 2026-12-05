@@ -129,7 +129,21 @@ describe("skills_upload_link", () => {
       (await post(app, `${BASE}/api/mcp/skill-upload/${expired}`, zip)).status
     ).toBe(401);
 
-    const notZip = await post(app, url, Buffer.from("SKILL.md as text"));
+    // A zip bomb: small upload, 64 MB once unpacked. Refused before it is unpacked.
+    const bomb = await packPackageZip([
+      { path: "SKILL.md", content: SKILL_MD },
+      { path: "big.bin", content: Buffer.alloc(64 * 1024 * 1024) },
+    ]);
+    expect(bomb.length).toBeLessThan(1024 * 1024);
+    const tooBig = await post(app, url, bomb);
+    expect(tooBig.status).toBe(413);
+    expect(await tooBig.text()).toContain("unpacks to more than 50 MB");
+
+    const notZip = await post(
+      app,
+      await uploadLink(client),
+      Buffer.from("SKILL.md as text")
+    );
     expect(notZip.status).toBe(400);
     expect(signature).toBeTruthy();
   });

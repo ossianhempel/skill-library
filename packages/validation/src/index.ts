@@ -103,21 +103,37 @@ export async function readPackageZip(
   });
 }
 
+/**
+ * Reads a zip held in memory. `maxUnpackedBytes` caps the total size of the
+ * files once unpacked, so a small, highly compressed upload can't exhaust
+ * memory; the declared sizes are checked before anything is unpacked, and
+ * yauzl refuses an entry whose real size differs from the declared one.
+ */
 export async function readPackageZipBuffer(
-  archive: Buffer
+  archive: Buffer,
+  options: { maxUnpackedBytes?: number } = {}
 ): Promise<PackageTreeEntry[]> {
   return new Promise((resolve, reject) => {
     yauzl.fromBuffer(archive, { lazyEntries: true }, (openError, zipFile) =>
-      collectZipEntries(openError, zipFile, resolve, reject)
+      collectZipEntries(
+        openError,
+        zipFile,
+        resolve,
+        reject,
+        options.maxUnpackedBytes
+      )
     );
   });
 }
+
+export class ZipTooLargeError extends Error {}
 
 function collectZipEntries(
   openError: Error | null,
   zipFile: yauzl.ZipFile | undefined,
   resolve: (entries: PackageTreeEntry[]) => void,
-  reject: (error: Error) => void
+  reject: (error: Error) => void,
+  maxUnpackedBytes = Infinity
 ) {
   if (openError) {
     reject(openError);
@@ -130,9 +146,21 @@ function collectZipEntries(
   }
 
   const entries: PackageTreeEntry[] = [];
+  let unpackedBytes = 0;
 
   zipFile.readEntry();
   zipFile.on("entry", (entry) => {
+    unpackedBytes += entry.uncompressedSize;
+    if (unpackedBytes > maxUnpackedBytes) {
+      zipFile.close();
+      reject(
+        new ZipTooLargeError(
+          `The archive unpacks to more than ${maxUnpackedBytes} bytes.`
+        )
+      );
+      return;
+    }
+
     if (entry.fileName.endsWith("/")) {
       entries.push({
         path: entry.fileName.replace(/\/$/, ""),

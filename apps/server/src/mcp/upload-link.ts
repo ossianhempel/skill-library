@@ -6,6 +6,7 @@ import type { RegistryBrandingConfig } from "@skill-library/domain";
 import type { RegistryStore } from "@skill-library/storage";
 import {
   readPackageZipBuffer,
+  ZipTooLargeError,
   type PackageTreeEntry,
 } from "@skill-library/validation";
 import type { RegistryApi } from "../index.js";
@@ -28,6 +29,7 @@ import type { McpToolContext } from "./skills.js";
 export const UPLOAD_PATH = "/api/mcp/skill-upload";
 const TTL_MS = 15 * 60 * 1000;
 const MAX_BYTES = 20 * 1024 * 1024;
+const MAX_UNPACKED_BYTES = 50 * 1024 * 1024;
 // Junk that zip tools on macOS and in editors add to a folder.
 const JUNK = /(^|\/)(__MACOSX|\.DS_Store|Thumbs\.db)(\/|$)/;
 
@@ -197,8 +199,17 @@ export function registerUploadRoute(
 
     let entries: PackageTreeEntry[];
     try {
-      entries = skillFolderEntries(await readPackageZipBuffer(body));
-    } catch {
+      entries = skillFolderEntries(
+        await readPackageZipBuffer(body, {
+          maxUnpackedBytes: MAX_UNPACKED_BYTES,
+        })
+      );
+    } catch (error) {
+      if (error instanceof ZipTooLargeError)
+        return reply(
+          "The skill unpacks to more than 50 MB. Leave out build output and dependencies.",
+          413
+        );
       return reply(
         "The body is not a zip file. Post the skill folder zipped, with content-type application/zip.",
         400
