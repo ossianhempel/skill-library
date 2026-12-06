@@ -1,5 +1,9 @@
 # Skill Library
 
+> **Deprecated (December 2026).** This repository is no longer maintained.
+> Development continues in a private repository; nothing new lands here, and open issues and
+> pull requests will not be merged.
+
 Self-hosted registry for company skill packages. Teams publish agent skills, review drafts, approve installable versions, and install them through the CLI or MCP.
 
 ## Quick start
